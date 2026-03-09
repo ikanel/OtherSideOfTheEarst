@@ -55,6 +55,9 @@
         let currentMarker;
         let antipodalMarker;
         let orthogonalMarker;
+        let currentLabel;
+        let antipodalLabel;
+        let orthogonalLabel;
 
         // Custom label overlay class
         class MarkerLabel extends google.maps.OverlayView {
@@ -131,6 +134,111 @@
             return { lat: lat, lng: orthogonalLng };
         }
 
+        // Update all markers and labels for a new location
+        function updateLocation(currentPos) {
+            // Calculate antipodal point
+            const antipodalPos = calculateAntipodalPoint(currentPos.lat, currentPos.lng);
+
+            // Calculate orthogonal point
+            const orthogonalPos = calculateOrthogonalPoint(currentPos.lat, currentPos.lng);
+
+            // Update info display
+            document.getElementById('status').textContent = '✓ Location set!';
+            document.getElementById('current').innerHTML =
+                `<strong>Your location:</strong> ${currentPos.lat.toFixed(4)}°, ${currentPos.lng.toFixed(4)}°`;
+            document.getElementById('antipodal').innerHTML =
+                `<strong>Antipodal point:</strong> ${antipodalPos.lat.toFixed(4)}°, ${antipodalPos.lng.toFixed(4)}°`;
+            document.getElementById('orthogonal').innerHTML =
+                `<strong>Orthogonal point:</strong> ${orthogonalPos.lat.toFixed(4)}°, ${orthogonalPos.lng.toFixed(4)}°`;
+
+            // Remove existing markers if they exist
+            if (currentMarker) currentMarker.setMap(null);
+            if (antipodalMarker) antipodalMarker.setMap(null);
+            if (orthogonalMarker) orthogonalMarker.setMap(null);
+
+            // Remove existing labels if they exist
+            if (currentLabel) currentLabel.setMap(null);
+            if (antipodalLabel) antipodalLabel.setMap(null);
+            if (orthogonalLabel) orthogonalLabel.setMap(null);
+
+            // Add marker for current position
+            currentMarker = new google.maps.Marker({
+                position: currentPos,
+                map: map,
+                title: 'Your Current Location',
+                icon: {
+                    url: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+                }
+            });
+
+            // Add marker for antipodal position
+            antipodalMarker = new google.maps.Marker({
+                position: antipodalPos,
+                map: map,
+                title: 'Other Side of the Earth',
+                icon: {
+                    url: 'http://maps.google.com/mapfiles/ms/icons/red-dot.png'
+                },
+                animation: google.maps.Animation.DROP
+            });
+
+            // Add marker for orthogonal position
+            orthogonalMarker = new google.maps.Marker({
+                position: orthogonalPos,
+                map: map,
+                title: 'Orthogonal Point (Perpendicular to Polar Axis)',
+                icon: {
+                    url: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png'
+                },
+                animation: google.maps.Animation.DROP
+            });
+
+            // Add custom labels after a short delay to ensure map is ready
+            setTimeout(() => {
+                currentLabel = new MarkerLabel(currentPos, 'Current');
+                currentLabel.setMap(map);
+
+                antipodalLabel = new MarkerLabel(antipodalPos, 'Antipodal');
+                antipodalLabel.setMap(map);
+
+                orthogonalLabel = new MarkerLabel(orthogonalPos, 'Orthogonal');
+                orthogonalLabel.setMap(map);
+            }, 100);
+
+            // Add info windows
+            const currentInfoWindow = new google.maps.InfoWindow({
+                content: '<div style="padding: 5px;"><strong>Your Current Location</strong><br>' +
+                        `Lat: ${currentPos.lat.toFixed(4)}°<br>Lng: ${currentPos.lng.toFixed(4)}°</div>`
+            });
+
+            const antipodalInfoWindow = new google.maps.InfoWindow({
+                content: '<div style="padding: 5px;"><strong>Other Side of the Earth</strong><br>' +
+                        `Lat: ${antipodalPos.lat.toFixed(4)}°<br>Lng: ${antipodalPos.lng.toFixed(4)}°</div>`
+            });
+
+            const orthogonalInfoWindow = new google.maps.InfoWindow({
+                content: '<div style="padding: 5px;"><strong>Orthogonal Point</strong><br>' +
+                        'Perpendicular to polar axis<br>' +
+                        `Lat: ${orthogonalPos.lat.toFixed(4)}°<br>Lng: ${orthogonalPos.lng.toFixed(4)}°</div>`
+            });
+
+            currentMarker.addListener('click', () => {
+                currentInfoWindow.open(map, currentMarker);
+            });
+
+            antipodalMarker.addListener('click', () => {
+                antipodalInfoWindow.open(map, antipodalMarker);
+            });
+
+            orthogonalMarker.addListener('click', () => {
+                orthogonalInfoWindow.open(map, orthogonalMarker);
+            });
+
+            // Center map to show antipodal point
+            map.setCenter(antipodalPos);
+            map.setZoom(6);
+        }
+
         // Initialize map and get location
         function initMap() {
             // Create map centered on the world
@@ -138,6 +246,15 @@
                 zoom: 2,
                 center: { lat: 0, lng: 0 },
                 mapTypeId: 'terrain'
+            });
+
+            // Add click listener to map
+            map.addListener('click', (event) => {
+                const clickedPos = {
+                    lat: event.latLng.lat(),
+                    lng: event.latLng.lng()
+                };
+                updateLocation(clickedPos);
             });
 
             // Get user's current location
@@ -148,109 +265,18 @@
                             lat: position.coords.latitude,
                             lng: position.coords.longitude
                         };
-
-                        // Calculate antipodal point
-                        const antipodalPos = calculateAntipodalPoint(currentPos.lat, currentPos.lng);
-
-                        // Calculate orthogonal point
-                        const orthogonalPos = calculateOrthogonalPoint(currentPos.lat, currentPos.lng);
-
-                        // Update info display
-                        document.getElementById('status').textContent = '✓ Location found!';
-                        document.getElementById('current').innerHTML =
-                            `<strong>Your location:</strong> ${currentPos.lat.toFixed(4)}°, ${currentPos.lng.toFixed(4)}°`;
-                        document.getElementById('antipodal').innerHTML =
-                            `<strong>Antipodal point:</strong> ${antipodalPos.lat.toFixed(4)}°, ${antipodalPos.lng.toFixed(4)}°`;
-                        document.getElementById('orthogonal').innerHTML =
-                            `<strong>Orthogonal point:</strong> ${orthogonalPos.lat.toFixed(4)}°, ${orthogonalPos.lng.toFixed(4)}°`;
-
-                        // Add marker for current position
-                        currentMarker = new google.maps.Marker({
-                            position: currentPos,
-                            map: map,
-                            title: 'Your Current Location',
-                            icon: {
-                                url: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png'
-                            }
-                        });
-
-                        // Add marker for antipodal position
-                        antipodalMarker = new google.maps.Marker({
-                            position: antipodalPos,
-                            map: map,
-                            title: 'Other Side of the Earth',
-                            icon: {
-                                url: 'http://maps.google.com/mapfiles/ms/icons/red-dot.png'
-                            },
-                            animation: google.maps.Animation.DROP
-                        });
-
-                        // Add marker for orthogonal position
-                        orthogonalMarker = new google.maps.Marker({
-                            position: orthogonalPos,
-                            map: map,
-                            title: 'Orthogonal Point (Perpendicular to Polar Axis)',
-                            icon: {
-                                url: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png'
-                            },
-                            animation: google.maps.Animation.DROP
-                        });
-
-                        // Add custom labels after a short delay to ensure map is ready
-                        setTimeout(() => {
-                            const currentLabel = new MarkerLabel(currentPos, 'Current');
-                            currentLabel.setMap(map);
-
-                            const antipodalLabel = new MarkerLabel(antipodalPos, 'Antipodal');
-                            antipodalLabel.setMap(map);
-
-                            const orthogonalLabel = new MarkerLabel(orthogonalPos, 'Orthogonal');
-                            orthogonalLabel.setMap(map);
-                        }, 500);
-
-                        // Add info windows
-                        const currentInfoWindow = new google.maps.InfoWindow({
-                            content: '<div style="padding: 5px;"><strong>Your Current Location</strong><br>' +
-                                    `Lat: ${currentPos.lat.toFixed(4)}°<br>Lng: ${currentPos.lng.toFixed(4)}°</div>`
-                        });
-
-                        const antipodalInfoWindow = new google.maps.InfoWindow({
-                            content: '<div style="padding: 5px;"><strong>Other Side of the Earth</strong><br>' +
-                                    `Lat: ${antipodalPos.lat.toFixed(4)}°<br>Lng: ${antipodalPos.lng.toFixed(4)}°</div>`
-                        });
-
-                        const orthogonalInfoWindow = new google.maps.InfoWindow({
-                            content: '<div style="padding: 5px;"><strong>Orthogonal Point</strong><br>' +
-                                    'Perpendicular to polar axis<br>' +
-                                    `Lat: ${orthogonalPos.lat.toFixed(4)}°<br>Lng: ${orthogonalPos.lng.toFixed(4)}°</div>`
-                        });
-
-                        currentMarker.addListener('click', () => {
-                            currentInfoWindow.open(map, currentMarker);
-                        });
-
-                        antipodalMarker.addListener('click', () => {
-                            antipodalInfoWindow.open(map, antipodalMarker);
-                        });
-
-                        orthogonalMarker.addListener('click', () => {
-                            orthogonalInfoWindow.open(map, orthogonalMarker);
-                        });
-
-                        // Center map to show antipodal point
-                        map.setCenter(antipodalPos);
-                        map.setZoom(6);
+                        updateLocation(currentPos);
                     },
                     error => {
                         document.getElementById('status').textContent =
-                            'Error: Unable to get your location';
+                            'Error: Unable to get your location. Click anywhere on the map to set a location.';
                         document.getElementById('status').classList.add('error');
                         console.error('Geolocation error:', error);
                     }
                 );
             } else {
                 document.getElementById('status').textContent =
-                    'Error: Geolocation is not supported by your browser';
+                    'Geolocation not supported. Click anywhere on the map to set a location.';
                 document.getElementById('status').classList.add('error');
             }
         }
